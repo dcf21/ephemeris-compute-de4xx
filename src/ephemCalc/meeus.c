@@ -55,12 +55,13 @@
 //! \param [in] topocentric_latitude - Latitude (deg) of observer on Earth, if topocentric correction is applied.
 //! \param [in] topocentric_longitude - Longitude (deg) of observer on Earth, if topocentric correction is applied.
 
-void meeus_computeEphemeris(int bodyId, double jd, double *x, double *y, double *z, double *ra,
+void meeus_computeEphemeris(const int bodyId, const double jd, double *x, double *y, double *z, double *ra,
                             double *dec, double *mag, double *phase, double *angSize, double *phySize, double *albedo,
                             double *sunDist, double *earthDist, double *sunAngDist, double *theta_eso,
                             double *eclipticLongitude, double *eclipticLatitude,
-                            double *eclipticDistance, double ra_dec_epoch,
-                            int do_topocentric_correction, double topocentric_latitude, double topocentric_longitude) {
+                            double *eclipticDistance, const double ra_dec_epoch,
+                            const int do_topocentric_correction, const double topocentric_latitude,
+                            const double topocentric_longitude) {
 
     // This is not implemented yet...
 

@@ -32,13 +32,13 @@ which exclusively uses the NASA DE405 ephemeris (published 1997).
 `ephemerisCompute` supports the use of the following planetary ephemerides,
 published by NASA JPL:
 
-| Ephemeris | Published | Time period covered | Download size |
-|-----------|-----------|---------------------|---------------|
-| DE405     | 1997      | AD 1600 to AD 2200  | 184 MB        |
-| DE430     | 2013      | AD 1550 to AD 2650  | 323 MB        |
-| DE431     | 2013      | AD 1000 to AD 17000 | 4.6 GB        |
-| DE440     | 2020      | AD 1550 to AD 2650  | 322 MB        |
-| DE441     | 2020      | AD 1000 to AD 17000 | 4.6 GB        |
+| Ephemeris | Published | Time period covered  | Download size |
+|-----------|-----------|----------------------|---------------|
+| DE405     | 1997      | AD 1600 to AD 2200   | 184 MB        |
+| DE430     | 2013      | AD 1550 to AD 2650   | 323 MB        |
+| DE431     | 2013      | 13200 BC to AD 17190 | 8.6 GB        |
+| DE440     | 2020      | AD 1550 to AD 2650   | 322 MB        |
+| DE441     | 2020      | 13200 BC to AD 17190 | 8.6 GB        |
 
 
 ### Supported operating systems

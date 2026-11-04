@@ -28,11 +28,11 @@ extern char temp_err_string[];
 
 void ephem_error(char *msg);
 
-void ephem_fatal(char *file, int line, char *msg);
+void ephem_fatal(const char *file, int line, const char *msg);
 
-void ephem_warning(char *msg);
+void ephem_warning(const char *msg);
 
-void ephem_report(char *msg);
+void ephem_report(const char *msg);
 
 void ephem_log(char *msg);
 

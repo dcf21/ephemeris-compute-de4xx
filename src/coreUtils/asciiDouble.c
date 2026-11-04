@@ -37,10 +37,10 @@ int get_digit(const char c) {
 
 //! get_float - Extract a floating point number from a string
 //! \param [in] str The input string
-//! \param [out] Nchars Return the number of characters occupied by the float returned (optional)
+//! \param [out] n_chars Return the number of characters occupied by the float returned (optional)
 //! \return The floating point value extracted
 
-double get_float(const char *str, int *Nchars) {
+double get_float(const char *str, int *n_chars) {
     double accumulator = 0;
     int decimals = 0;
     unsigned char past_decimal_point = 0;
@@ -77,7 +77,7 @@ double get_float(const char *str, int *Nchars) {
 
     if (pos2 > 0) pos += (1 + pos2); // Add on characters taken up by exponent, including one for the 'e' character.
     if (pos == 0) pos = -1; // Alert the user that this was a blank string!
-    if (Nchars != NULL) *Nchars = pos;
+    if (n_chars != NULL) *n_chars = pos;
     return accumulator;
 }
 
@@ -127,7 +127,7 @@ int valid_float(const char *str, int *end) {
 //! \param latex Boolean flag indicating whether we should produce LaTeX output (true) or human-readable output (false)
 //! \return String-representation, contained in a static char buffer which may be overwritten by subsequent calls
 
-char *numeric_display(double in, int N, int sig_fig, int latex) {
+char *numeric_display(const double in, const int N, const int sig_fig, const int latex) {
     static char format[16], output_a[128], output_b[128], output_c[128], output_d[128];
     double x, AccLevel;
     char *output;
@@ -191,7 +191,7 @@ char *numeric_display(double in, int N, int sig_fig, int latex) {
 //! \param b Second value
 //! \return Boolean flag indicating equality
 
-unsigned char double_equal(double a, double b) {
+unsigned char double_equal(const double a, const double b) {
     if ((fabs(a) < 1e-100) && (fabs(b) < 1e-100)) return 1;
     if ((fabs(a - b) < fabs(1e-7 * a)) && (fabs(a - b) < fabs(1e-7 * b))) return 1;
     return 0;
@@ -204,7 +204,7 @@ unsigned char double_equal(double a, double b) {
 //! \param output The character buffer into which to write the characters read
 //! \param max_length The maximum number of characters to write to output, including null termination
 
-void file_readline(FILE *file, char *output, int max_length) {
+void file_readline(FILE *file, char *output, const int max_length) {
     char c = '\x07';
     char *output_scan = output;
     int i = 0;
@@ -222,7 +222,7 @@ void file_readline(FILE *file, char *output, int max_length) {
 //! \param in The input character stream
 //! \param max The maximum number of characters to write to out, including null termination.
 
-void get_word(char *out, const char *in, int max) {
+void get_word(char *out, const char *in, const int max) {
     int count = 0;
     while ((*in <= ' ') && (*in > '\0')) in++; /* Fast-forward over preceding whitespace */
     while (((*in > ' ') || (*in < '\0')) && (count < (max - 1))) {
@@ -315,7 +315,7 @@ char *str_underline(const char *in, char *out) {
 //! \param [in] end The character after the last one to copy into the slice
 //! \return Pointer to <out>
 
-char *str_slice(const char *in, char *out, int start, int end) {
+char *str_slice(const char *in, char *out, const int start, const int end) {
     char *scan = out;
     int pos = 0;
     while ((pos < start) && (in[pos] != '\0')) pos++;
@@ -325,17 +325,23 @@ char *str_slice(const char *in, char *out, int start, int end) {
 }
 
 //! str_comma_separated_list_scan - Extract the next item from a comma-separated list, and copy it to <out>
-//! \param inscan A pointer to the input string. This is advanced to point to the character after the next comma.
+//! \param in_scan A pointer to the input string. This is advanced to point to the character after the next comma.
 //! \param out Character buffer into which to copy a stripped version of the next comma-separated value
-//! \return Pointer to <out>
+//! \param out_size The size of the buffer <out>
+//! \return Pointer to <out>, or NULL if the value was truncated to fit within <out_size>
 
-char *str_comma_separated_list_scan(const char **inscan, char *out) {
+char *str_comma_separated_list_scan(const char **in_scan, char *out, const size_t out_size) {
     char *outscan = out;
-    while ((**inscan != '\0') && (**inscan != ',')) *(outscan++) = *((*inscan)++);
-    if (**inscan == ',') (*inscan)++; // Fast-forward over comma character
+    int truncated = 0;
+    while ((**in_scan != '\0') && (**in_scan != ',')) {
+        if (outscan - out < (long) out_size - 1) *(outscan++) = **in_scan;
+        else truncated = 1;
+        (*in_scan)++;
+    }
+    if (**in_scan == ',') (*in_scan)++; // Fast-forward over comma character
     *outscan = '\0';
     str_strip(out, out);
-    return out;
+    return truncated ? NULL : out;
 }
 
 //! str_cmp_no_case - A case-insensitive version of the standard strcmp() function
@@ -369,7 +375,7 @@ int str_cmp_no_case(const char *a, const char *b) {
 //! \param [in] line The input line of the configuration file
 //! \param [out] out The character buffer into which to write the key
 
-void readConfig_fetchKey(char *line, char *out) {
+void readConfig_fetchKey(const char *line, char *out) {
     char *scan = out;
     while ((*line != '\0') && ((*(scan) = *(line++)) != '=')) scan++;
     *scan = '\0';
@@ -381,11 +387,40 @@ void readConfig_fetchKey(char *line, char *out) {
 //! \param [in] line The input line of the configuration file
 //! \param [out] out The character buffer into which to write the value
 
-void readConfig_fetchValue(char *line, char *out) {
+void readConfig_fetchValue(const char *line, char *out) {
     char *scan = out;
-    while ((*line != '\0') && (*(line++) != '='));
-    while (*line != '\0') *(scan++) = *(line++);
+    while ((*line != '\0') && (*line != '=')) line++;
+    if (*line == '=') line++;
+    while ((*line != '\0') && (*line != '#')) *(scan++) = *(line++);
     *scan = '\0';
     str_strip(out, out);
 }
 
+//! split_file_path - Split a file path into a directory path, and the filename. Similar to Python's <os.path.split>.
+//! \param [out] out_path - Newly malloced string containing a file path.
+//! \param [out] out_file - Newly malloced string containing the filename.
+//! \param [in] in_path - Input string containing the full input file path to split.
+
+void split_file_path(char **out_path, char **out_file, const char *in_path) {
+    // Find last delimiter
+    const char *scan;
+    for (scan = in_path + strlen(in_path); scan >= in_path; scan--) {
+        if (*scan == '/' || *scan == '\\')
+            break;
+    }
+
+    if (scan >= in_path) {
+        // There is a delimiter: construct separate path and filename fragments
+        // printf("--> %ld\n", (long) (scan - in_path));
+        *out_path = malloc(scan - in_path + 1);
+        strncpy(*out_path, in_path, scan - in_path);
+        (*out_path)[scan - in_path] = '\0';
+        *out_file = malloc(strlen(scan));
+        strcpy(*out_file, scan + 1);
+    } else {
+        // There is no delimiter: the entire string must be a filename
+        *out_path = NULL;
+        *out_file = malloc(strlen(in_path) + 1);
+        strcpy(*out_file, in_path);
+    }
+}

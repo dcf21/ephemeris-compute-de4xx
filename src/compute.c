@@ -108,7 +108,7 @@ int compute_ephemeris_time_point(const settings *s, const DeltaTCalculator *dt_c
         // Negative output formats use ecliptic coordinates, not RA and Declination
         if (s->output_format < 0) {
             double x2, y2, z2;
-            double epsilon = (23. + 26. / 60. + 21.448 / 3600.) / 180. * M_PI; // Meeus (22.2)
+            const double epsilon = (23. + 26. / 60. + 21.448 / 3600.) / 180. * M_PI; // Meeus (22.2)
 
             // negative x-axis points to the vernal equinox; (y,z) get tipped up by 23.5 degrees from (ra,dec)
             // to equatorial coordinates
@@ -288,12 +288,20 @@ int compute_ephemeris(settings *s, const DeltaTCalculator *dt_calc,
     int bytes_written = 0;
 
     // Initial processing of settings for this ephemeris
+    // Refuse to compute anything if the settings are invalid (e.g. out-of-range Julian dates)
+    settings_validate(s, status, error_text);
+    if (*status) {
+        settings_close(s);
+        return bytes_written;
+    }
+
+    // Unrecognised object names set <status>, but still produce columns of NaNs
     settings_process(s, status, error_text);
 
     if (s->jd_list == NULL) {
         // Loop over all the time points in the ephemeris
-        const int steps_total = (int) ceil((s->jd_max - s->jd_min) / s->jd_step);
-        for (int step_count = 0; step_count < steps_total; step_count++) {
+        const long steps_total = (long) ceil((s->jd_max - s->jd_min) / s->jd_step);
+        for (long step_count = 0; step_count < steps_total; step_count++) {
             double jd_tt, jd_utc;
             const double jd_in = s->jd_min + step_count * s->jd_step;
             apply_time_standard(s, dt_calc, jd_in, &jd_tt, &jd_utc);
@@ -305,7 +313,7 @@ int compute_ephemeris(settings *s, const DeltaTCalculator *dt_calc,
         const char *scan = s->jd_list;
         while (*scan != '\0') {
             char jd_string[FNAME_LENGTH];
-            str_comma_separated_list_scan(&scan, jd_string);
+            str_comma_separated_list_scan(&scan, jd_string, FNAME_LENGTH);
             double jd_tt, jd_utc;
             const double jd_in = get_float(jd_string, NULL);
             apply_time_standard(s, dt_calc, jd_in, &jd_tt, &jd_utc);

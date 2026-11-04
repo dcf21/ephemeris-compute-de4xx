@@ -43,6 +43,9 @@ static const char *const usage[] = {
 //! Main entry point for stand-alone ephemeris compute tool. This version of the tool computes the ephemeris and then
 //! exits, unlike the socket client/server tools, which achieve more efficiency by having a background server which
 //! keeps ephemeris data in memory.
+//! \param argc - The number of command-line arguments
+//! \param argv - The array of command-line arguments
+//! \return - Exit status; zero on success
 
 int main(int argc, const char **argv) {
     settings ephemeris_settings;

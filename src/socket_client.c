@@ -48,7 +48,7 @@ const int max_sleep = 320;
 //! \param addr - Address of the socket to connect to
 //! \param alen - Length of addr
 //! \return - Boolean indicating whether a successful connection was made
-int connect_retry(int socket_fd, const struct sockaddr *addr, socklen_t alen) {
+int connect_retry(const int socket_fd, const struct sockaddr *addr, const socklen_t alen) {
     // Try to connect to the socket_server with an exponential back off
     for (int pause_ms = 10; pause_ms <= max_sleep; pause_ms <<= 1) {
         if (connect(socket_fd, addr, alen) == 0) {
@@ -68,11 +68,14 @@ int connect_retry(int socket_fd, const struct sockaddr *addr, socklen_t alen) {
 }
 
 //! Main entry point for minimal client which connects to the ephemeris-compute socket service
+//! \param argc - The number of command-line arguments
+//! \param argv - The array of command-line arguments
+//! \return - Exit status; zero on success
 
 int main(int argc, const char **argv) {
     settings ephemeris_settings;
     int service_port = 8091;
-    char *service_host = "127.0.0.1";
+    const char *service_host = "127.0.0.1";
 
     // Set up default settings
     if (DEBUG) ephem_log("Setting up default ephemeris parameters.");
@@ -188,13 +191,13 @@ int main(int argc, const char **argv) {
     shutdown(client_fd, SHUT_WR);
 
     // Read back response, and send to stdout
-    int fd_to = fileno(stdout);
+    const int fd_to = fileno(stdout);
     while (1) {
         char buf[LSTR_LENGTH];
         ssize_t nread = read(client_fd, buf, sizeof buf);
         if (nread == 0) break;
 
-        char *out_ptr = buf;
+        const char *out_ptr = buf;
         ssize_t nwritten;
 
         do {

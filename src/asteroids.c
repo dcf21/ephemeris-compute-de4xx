@@ -57,7 +57,7 @@ extern orbitalElementSet asteroid_database;
 //! \param [out] output - Output <orbitalElements> structure.
 //! \return - 1 on success; 0 on failure.
 
-int fetch_orbital_elements(int object_index, double jd, orbitalElements *output) {
+int fetch_orbital_elements(const int object_index, const double jd, orbitalElements *output) {
     orbitalElements orbital_elements_0 = orbitalElements_nullOrbitalElements();
     orbitalElements orbital_elements_1 = orbitalElements_nullOrbitalElements();
     double weight_0 = 0;
@@ -146,7 +146,8 @@ void file_event(const int report, const int object_index, const char *event_type
 //! \param mag2
 //! \param selected_in
 //! \param selected_out
-void scan_for_oppositions(settings *s, double jd_min, double jd_max, double jd_step, double mag_limit, int report,
+void scan_for_oppositions(const settings *s, const double jd_min, const double jd_max, const double jd_step,
+                          const double mag_limit, const int report,
                           double *sun_ang_dist_1, double *sun_ang_dist_2, double *earth_dist_1, double *earth_dist_2,
                           double *mag1, double *mag2, const int *selected_in, int *selected_out) {
     int so_count = 0;
@@ -162,7 +163,7 @@ void scan_for_oppositions(settings *s, double jd_min, double jd_max, double jd_s
     } else {
         // Search through the list of asteroids specified in the array <selected_in>.
         for (int k = 0; 1; k++) {
-            int i = selected_in[k];
+            const int i = selected_in[k];
             if (i < 0) {
                 max_iters = k;
                 break;
@@ -296,8 +297,11 @@ void scan_for_oppositions(settings *s, double jd_min, double jd_max, double jd_s
 }
 
 //! Main entry point for searching for asteroid oppositions within a specified time interval.
+//! \param argc - The number of command-line arguments
+//! \param argv - The array of command-line arguments
+//! \return - Exit status; zero on success
 
-int main(int argc, char **argv) {
+int main(const int argc, const char **argv) {
     char help_string[LSTR_LENGTH], version_string[FNAME_LENGTH], version_string_underline[FNAME_LENGTH];
     int inputs_read = 0;
     settings s_model;

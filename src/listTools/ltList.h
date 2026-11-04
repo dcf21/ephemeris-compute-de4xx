@@ -55,13 +55,13 @@ typedef listItem listIterator;
 // Functions defined in ltList.c
 list *listInit();
 
-list *listCopy(list *in, int deep);
+list *listCopy(const list *in, int deep);
 
-int listLen(list *in);
+int listLen(const list *in);
 
 void listAppendPtr(list *in, void *item, int size, int copyable, int dataType);
 
-void listAppendPtrCpy(list *in, void *item, int size, int dataType);
+void listAppendPtrCpy(list *in, const void *item, int size, int dataType);
 
 void listAppendInt(list *in, int item);
 
@@ -73,21 +73,21 @@ void listAppendList(list *in, list *item);
 
 void listAppendDict(list *in, dict *item);
 
-int listRemovePtr(list *in, void *item);
+int listRemovePtr(list *in, const void *item);
 
-void listRemovePtrAll(list *in, void *item);
+void listRemovePtrAll(list *in, const void *item);
 
-void *listGetItem(list *in, int N);
+void *listGetItem(const list *in, int N);
 
 void *listPop(list *in);
 
-void *listLast(list *in);
+void *listLast(const list *in);
 
-listIterator *listIterateInit(list *in);
+listIterator *listIterateInit(const list *in);
 
 listIterator *listIterate(listIterator *in, void **item);
 
-char *listPrint(list *in, char *out, int size);
+char *listPrint(const list *in, char *out, int size);
 
 #endif
 

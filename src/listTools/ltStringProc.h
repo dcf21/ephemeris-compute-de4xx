@@ -26,7 +26,7 @@
 
 #include "ltList.h"
 
-list *strSplit(char *in);
+list *strSplit(const char *in);
 
 #endif
 

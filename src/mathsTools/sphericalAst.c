@@ -76,11 +76,13 @@ double angDist_RADec(const double ra0, const double dec0, const double ra1, cons
 }
 
 //! getAltitude - Calculate the altitude of an astronomical object (degrees)
+//! @param [in] dt_calc - Delta-T computation instance.
 //! @param [in] ra - Right ascension of object, at epoch, radians.
 //! @param [in] dec - Declination of object, at epoch, radians.
 //! @param [in] JD - Julian day number of epoch (TT).
 //! @param [in] latitude - Latitude of the observer, radians.
 //! @return Altitude, degrees
+
 double getAltitude(const DeltaTCalculator *dt_calc,
     const double ra, const double dec, const double JD, const double latitude) {
     const double deg = M_PI / 180.0;
@@ -130,7 +132,7 @@ void write_object_separation_string(const double separation_radians, char *separ
 //! \param dec1 - Declination of the second point (radians)
 //! \param utcStep - Time interval between the two calculated positions (seconds)
 //! \return Proper motion in mas/yr
-double properMotion(double ra0, double dec0, double ra1, double dec1, double utcStep) {
+double properMotion(const double ra0, const double dec0, const double ra1, const double dec1, const double utcStep) {
     const double distance = angDist_RADec(ra0, dec0, ra1, dec1); // radians
     const double radians_per_second = distance / utcStep;
     const double mas_per_second = radians_per_second * (180 / M_PI * 3600 * 1000);

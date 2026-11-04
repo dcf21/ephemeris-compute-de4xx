@@ -52,7 +52,7 @@ void ephem_error(char *msg) {
 //! \param [in] file - The source code file generating the fatal error
 //! \param [in] line - The source code line number generating the fatal error
 //! \param [in] msg - The error message to emit on stderr
-void ephem_fatal(char *file, int line, char *msg) {
+void ephem_fatal(const char *file, const int line, const char *msg) {
     char intro_line[FNAME_LENGTH];
     if (msg != temp_stringE) strcpy(temp_stringE, msg);
     snprintf(intro_line, FNAME_LENGTH, "Fatal error encountered in %s at line %d:", file, line);
@@ -64,7 +64,7 @@ void ephem_fatal(char *file, int line, char *msg) {
 
 //! ephem_warning - Emit a warning message to stderr
 //! \param [in] msg - Message to output
-void ephem_warning(char *msg) {
+void ephem_warning(const char *msg) {
     if (msg != temp_stringA) strcpy(temp_stringA, msg);
     if (DEBUG) {
         snprintf(temp_stringC, FNAME_LENGTH, "%s%s", "Warning: ", temp_stringA);
@@ -76,7 +76,7 @@ void ephem_warning(char *msg) {
 
 //! ephem_report - Output a report-level log message to stdout
 //! \param [in] msg  - Message to output
-void ephem_report(char *msg) {
+void ephem_report(const char *msg) {
     if (msg != temp_stringA) strcpy(temp_stringA, msg);
     if (DEBUG) {
         snprintf(temp_stringC, FNAME_LENGTH, "%s%s", "Reporting: ", temp_stringA);
@@ -116,7 +116,7 @@ void ephem_log(char *msg) {
 //! \param [in] filename - The filename of the stream we are reading (used to produce helpful error messages)
 //! \param [in] source_file - The source code file requesting this read (used to produce helpful error messages)
 //! \param [in] source_line - The source code line number requesting this read (used to produce helpful error messages)
-void dcf_fread(void *ptr, size_t size, size_t n_requested, FILE *stream,
+void dcf_fread(void *ptr, const size_t size, const size_t n_requested, FILE *stream,
                const char *input_filename, const char *source_file, const int source_line) {
     const size_t items_read = fread(ptr, size, n_requested, stream);
     if (items_read != n_requested) {

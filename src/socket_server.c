@@ -82,6 +82,8 @@ int read_float(char **scan, double *target, const char *argument_name, const int
 //! \param scan - Pointer to the input query string, which we advance as we read characters.
 //! \param target - The output integer argument we read.
 //! \param argument_name - The name of the argument, used to produce user-friendly error messages.
+//! \param final - Boolean flag, indicating whether we expect argument to be terminated by '\0' or '|'.
+//! \return - Boolean flag, 0 means success, 1 means failure.
 
 int read_integer(char **scan, int *target, const char *argument_name, const int final) {
     int char_count = 0;
@@ -117,7 +119,7 @@ int read_integer(char **scan, int *target, const char *argument_name, const int 
 //! \param final - Boolean flag, indicating whether we expect argument to be terminated by '\0' or '|'.
 //! \return - Boolean flag, 0 means success, 1 means failure.
 
-int read_string(char **scan, char **target, int nullable, const char *argument_name, const int final) {
+int read_string(char **scan, char **target, const int nullable, const char *argument_name, const int final) {
     // Allocate a buffer to read the string into
     long buffer_size = BUFSIZ;
     char *buffer = malloc(buffer_size);
@@ -172,8 +174,10 @@ int read_string(char **scan, char **target, int nullable, const char *argument_n
     return 0;
 }
 
-//!
 //! Main entry point for starting an ephemeris-compute socket query service
+//! \param argc - The number of command-line arguments
+//! \param argv - The array of command-line arguments
+//! \return - Exit status; zero on success
 
 int main(int argc, const char **argv) {
     int service_port = 8091;
@@ -237,7 +241,7 @@ int main(int argc, const char **argv) {
     }
 
     // Forcefully attaching socket to the server port
-    int option_value = 1;
+    const int option_value = 1;
     const int sockopt_1_status = setsockopt(server_fd, SOL_SOCKET, SO_REUSEADDR, &option_value, sizeof(option_value));
     if (sockopt_1_status) {
         perror("setsockopt (SO_REUSEADDR) failed");
@@ -278,7 +282,7 @@ int main(int argc, const char **argv) {
 
     if (local_only) {
         // Convert IPv4 and IPv6 addresses from text to binary
-        char *service_host = "127.0.0.1";
+        const char *service_host = "127.0.0.1";
         const int addr_status = inet_pton(AF_INET, service_host, &address.sin_addr);
         if (addr_status <= 0) {
             printf("\nInvalid address/ Address not supported \n");
@@ -307,7 +311,7 @@ int main(int argc, const char **argv) {
 
     // Keep track of the number of connections
     time_t last_report = time(NULL);
-    time_t reporting_cadence = 3600;
+    const time_t reporting_cadence = 3600;
 
     long int connection_count = 0;
     long int connection_count_requiring_constellations = 0;
@@ -318,7 +322,7 @@ int main(int argc, const char **argv) {
     // Accept connections indefinitely
     while (1) {
         // Periodically report usage statistics
-        time_t now = time(NULL);
+        const time_t now = time(NULL);
         if (now > last_report + reporting_cadence) {
             char timestamp_buffer[FNAME_LENGTH];
             printf(
@@ -388,7 +392,7 @@ int main(int argc, const char **argv) {
                 buffer = new_buffer;
                 available_bytes = buffer_size - position;
             }
-            ssize_t valread = read(new_socket, buffer + position, available_bytes - 1);
+            const ssize_t valread = read(new_socket, buffer + position, available_bytes - 1);
             if (valread == 0) break;
             position += (int) valread;
         }
@@ -470,12 +474,12 @@ int main(int argc, const char **argv) {
                 printf("ERROR: [%s] %s\n", str_strip(friendly_time_string(), timestamp_buffer), error_text);
                 fflush(stdout);
             }
+            // This also closes the underlying socket <new_socket>
             fclose(output);
         }
 
-        // Close the connected socket
+        // Free up memory used to store settings
         settings_close(&ephemeris_settings);
-        close(new_socket);
 
         // Calculate processing time
         struct timeval tval_finish;

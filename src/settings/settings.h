@@ -26,6 +26,9 @@
 
 #define MAX_OBJECTS 48
 
+// Maximum number of time points in a single ephemeris
+#define MAX_STEPS 1000000
+
 typedef struct settings {
     double jd_min, jd_max, jd_step, ra_dec_epoch; // All specified in TT
     double latitude, longitude; // Used for topocentric correction
