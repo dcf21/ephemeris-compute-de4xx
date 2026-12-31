@@ -1,7 +1,7 @@
 // socket_server.c
 // 
 // -------------------------------------------------
-// Copyright 2015-2026 Dominic Ford
+// Copyright 2015-2027 Dominic Ford
 //
 // This file is part of EphemerisCompute.
 //
@@ -16,12 +16,15 @@
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with EphemerisCompute.  If not, see <http://www.gnu.org/licenses/>.
+// along with EphemerisCompute.  If not, see <https://www.gnu.org/licenses/>.
 // -------------------------------------------------
 
 #include <arpa/inet.h>
+#include <errno.h>
+#include <signal.h>
 #include <stdlib.h>
 #include <stdio.h>
+#include <string.h>
 #include <sys/socket.h>
 #include <sys/time.h>
 #include <time.h>
@@ -36,12 +39,17 @@
 #include "coreUtils/asciiDouble.h"
 #include "ephemCalc/constellations.h"
 #include "ephemCalc/jpl.h"
-#include "listTools/ltMemory.h"
 #include "settings/settings.h"
 
+// The maximum number of consecutive times that reading a query may time out before we disconnect the client
+#define MAX_READ_TIMEOUTS 4
+
+// The maximum time to wait for a client to read more of its ephemeris, in seconds
+#define MAX_SEND_WAIT 10
+
 static const char *const usage[] = {
-    "socker_server.bin [options] [[--] args]",
-    "socker_server.bin [options]",
+    "socket_server.bin [options] [[--] args]",
+    "socket_server.bin [options]",
     NULL,
 };
 
@@ -53,8 +61,11 @@ static const char *const usage[] = {
 //! \return - Boolean flag, 0 means success, 1 means failure.
 
 int read_float(char **scan, double *target, const char *argument_name, const int final) {
-    int char_count = 0;
-    *target = get_float(*scan, &char_count);
+    // Use strtod rather than <get_float>, which accumulates rounding errors over the 19 significant figures that the
+    // client sends. Those errors made the number of rows returned for a range of Julian dates unpredictable.
+    char *end = *scan;
+    *target = strtod(*scan, &end);
+    int char_count = (int) (end - *scan);
     if (char_count < 1) {
         printf("Could not read <%s>.\n", argument_name);
         fflush(stdout);
@@ -184,9 +195,12 @@ int main(int argc, const char **argv) {
     int local_only = 1;
     int use_de_number = 440;
 
+    // If a client disconnects before we have finished sending it an ephemeris, we want writing to the socket to return
+    // an error, rather than the default behaviour of the signal SIGPIPE, which terminates the server
+    signal(SIGPIPE, SIG_IGN);
+
     // Initialise sub-modules
     if (DEBUG) ephem_log("Initialising ephemeris computer.");
-    lt_memoryInit(&ephem_error, &ephem_log);
     constellations_init();
 
     // Turn off GSL's automatic error handler
@@ -345,16 +359,26 @@ int main(int argc, const char **argv) {
 
 
         // Accept new connection
+        addrlen = sizeof(address);
         const int new_socket = accept(server_fd, (struct sockaddr *) &address, &addrlen);
         if (new_socket < 0) {
-            if (errno == EAGAIN) {
-                // accept timed out; retry
+            if ((errno == EAGAIN) || (errno == EWOULDBLOCK) || (errno == EINTR) || (errno == ECONNABORTED)) {
+                // accept timed out, or was interrupted, or the client has already disconnected; retry
                 continue;
             } else {
                 perror("accept failed");
                 close(server_fd);
                 exit(EXIT_FAILURE);
             }
+        }
+
+        // A client which reads its ephemeris slowly may pause for longer than the timeout which we apply to the
+        // listening socket. When a write times out, some of the ephemeris is lost, so allow plenty of time.
+        struct timeval send_timeout;
+        send_timeout.tv_sec = MAX_SEND_WAIT;
+        send_timeout.tv_usec = 0;
+        if (setsockopt(new_socket, SOL_SOCKET, SO_SNDTIMEO, &send_timeout, sizeof(send_timeout))) {
+            perror("setsockopt (SO_SNDTIMEO) failed");
         }
 
         // Calculate processing time
@@ -376,9 +400,10 @@ int main(int argc, const char **argv) {
             goto connection_cleanup;
         }
         buffer[0] = '\0';
-        int position = 0;
+        long position = 0;
 
         // Read the request from the socket
+        int read_timeouts = 0;
         while (1) {
             long available_bytes = buffer_size - position;
             if (available_bytes < BUFSIZ) {
@@ -394,7 +419,22 @@ int main(int argc, const char **argv) {
             }
             const ssize_t valread = read(new_socket, buffer + position, available_bytes - 1);
             if (valread == 0) break;
-            position += (int) valread;
+            if (valread < 0) {
+                if (errno == EINTR) continue;
+
+                // Each attempt to read from the socket times out after the short period set above. Give up on clients
+                // which are silent for too long, since we cannot serve any others in the meantime.
+                if (((errno == EAGAIN) || (errno == EWOULDBLOCK)) && (++read_timeouts < MAX_READ_TIMEOUTS)) continue;
+
+                char timestamp_buffer[FNAME_LENGTH];
+                printf("ERROR: [%s] Could not read query from client: %s.\n",
+                       str_strip(friendly_time_string(), timestamp_buffer), strerror(errno));
+                fflush(stdout);
+                close(new_socket);
+                goto connection_cleanup;
+            }
+            read_timeouts = 0;
+            position += valread;
         }
         buffer[position] = '\0';
         // printf("%s\n", buffer);
@@ -415,7 +455,7 @@ int main(int argc, const char **argv) {
             goto connection_cleanup;
         }
         jd_list_malloced = 1;
-        if (read_string(&scan, &ephemeris_settings.jd_list, 1, "jd_step", 0)) {
+        if (read_string(&scan, &ephemeris_settings.jd_list, 1, "jd_list", 0)) {
             close(new_socket);
             goto connection_cleanup;
         }
@@ -466,6 +506,11 @@ int main(int argc, const char **argv) {
         // Create ephemeris, and send it to the open socket connection
         {
             FILE *output = fdopen(new_socket, "w");
+            if (output == NULL) {
+                perror("fdopen failed");
+                close(new_socket);
+                goto connection_cleanup;
+            }
             int status = 0;
             char error_text[LSTR_LENGTH] = "\0";
             byte_count += compute_ephemeris(&ephemeris_settings, &dt_calc, output, &row_count, &status, error_text);
@@ -475,7 +520,13 @@ int main(int argc, const char **argv) {
                 fflush(stdout);
             }
             // This also closes the underlying socket <new_socket>
-            fclose(output);
+            const int output_error = ferror(output);
+            if (fclose(output) || output_error) {
+                char timestamp_buffer[FNAME_LENGTH];
+                printf("ERROR: [%s] Client disconnected, or stopped reading, before it had received its ephemeris.\n",
+                       str_strip(friendly_time_string(), timestamp_buffer));
+                fflush(stdout);
+            }
         }
 
         // Free up memory used to store settings
@@ -516,8 +567,6 @@ int main(int argc, const char **argv) {
 
     // Free ephemeris computer
     compute_ephemeris_shutdown();
-    lt_freeAll(0);
-    lt_memoryStop();
     if (DEBUG) ephem_log("Terminating normally.");
     return 0;
 }

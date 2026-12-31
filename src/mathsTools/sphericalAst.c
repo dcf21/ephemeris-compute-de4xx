@@ -1,7 +1,7 @@
 // sphericalAst.c
 //
 // -------------------------------------------------
-// Copyright 2015-2026 Dominic Ford
+// Copyright 2015-2027 Dominic Ford
 //
 // This file is part of EphemerisCompute.
 //
@@ -16,7 +16,7 @@
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with EphemerisCompute.  If not, see <http://www.gnu.org/licenses/>.
+// along with EphemerisCompute.  If not, see <https://www.gnu.org/licenses/>.
 // -------------------------------------------------
 
 #include <stdio.h>
@@ -41,15 +41,16 @@
 double angDist_ABC(const double xa, const double ya, const double za,
     const double xb, const double yb, const double zb,
     const double xc, const double yc, const double zc) {
-    const double AB2 = gsl_pow_2(xa - xb) + gsl_pow_2(ya - yb) + gsl_pow_2(za - zb);
-    const double BC2 = gsl_pow_2(xb - xc) + gsl_pow_2(yb - yc) + gsl_pow_2(zb - zc);
-    const double CA2 = gsl_pow_2(xc - xa) + gsl_pow_2(yc - ya) + gsl_pow_2(zc - za);
+    // Direction vectors from B to A, and from B to C
+    const double ux = xa - xb, uy = ya - yb, uz = za - zb;
+    const double vx = xc - xb, vy = yc - yb, vz = zc - zb;
 
-    // Use the cosine rule
-    const double cosine = (AB2 + BC2 - CA2) / (2 * sqrt(AB2) * sqrt(BC2));
-    if (cosine >= 1) return 0;
-
-    return acos(cosine);
+    // Use atan2(|u x v|, u.v) rather than the cosine rule with acos. The inverse cosine cannot resolve angles smaller
+    // than about 1.5e-8 radians, and returned NaN when rounding pushed its argument below -1.
+    const double sine_term = sqrt(gsl_pow_2(uy * vz - uz * vy) + gsl_pow_2(uz * vx - ux * vz) +
+                                  gsl_pow_2(ux * vy - uy * vx));
+    const double cosine_term = ux * vx + uy * vy + uz * vz;
+    return atan2(sine_term, cosine_term);
 }
 
 //! angDist_RADec - Calculate the angular distance between (RA0, Dec0) and (RA1, Dec1)
@@ -97,10 +98,10 @@ double getAltitude(const DeltaTCalculator *dt_calc,
     const double Yzen = cos(zen_RA) * cos(latitude);
     const double Zzen = sin(latitude);
 
-    const double zen_angle = acos((2 - gsl_pow_2(Xzen - Xbody)
-        - gsl_pow_2(Yzen - Ybody)
-        - gsl_pow_2(Zzen - Zbody)) / 2)
-                       / deg;
+    // Angle subtended by the chord between the zenith and the object. Use 2*asin(chord/2) rather than
+    // acos(1 - chord^2/2), which cannot resolve angles close to the zenith.
+    const double chord = sqrt(gsl_pow_2(Xzen - Xbody) + gsl_pow_2(Yzen - Ybody) + gsl_pow_2(Zzen - Zbody));
+    const double zen_angle = 2 * asin(gsl_min(1, chord / 2)) / deg;
 
     return 90.0 - zen_angle; // Output in degrees
 }

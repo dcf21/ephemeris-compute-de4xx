@@ -1,7 +1,7 @@
 // compute.c
 // 
 // -------------------------------------------------
-// Copyright 2015-2026 Dominic Ford
+// Copyright 2015-2027 Dominic Ford
 //
 // This file is part of EphemerisCompute.
 //
@@ -16,10 +16,11 @@
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with EphemerisCompute.  If not, see <http://www.gnu.org/licenses/>.
+// along with EphemerisCompute.  If not, see <https://www.gnu.org/licenses/>.
 // -------------------------------------------------
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <math.h>
 
@@ -45,6 +46,21 @@
 // Buffer used for building a single row of output
 #define N_PARAMETERS 19
 static double buffer[N_PARAMETERS * MAX_OBJECTS];
+
+//! compute_constellation - Determine which constellation an object lies within.
+//! @param [in] s - The ephemeris settings.
+//! @param [in] ra - The right ascension of the object, at the epoch <s->ra_dec_epoch> (radians)
+//! @param [in] dec - The declination of the object, at the epoch <s->ra_dec_epoch> (radians)
+//! @param [in] output_long_name - If true, return the full name of the constellation. If false, return its abbreviation.
+//! @return - The name of the constellation
+
+static const char *compute_constellation(const settings *s, const double ra, const double dec,
+                                         const int output_long_name) {
+    // The constellation boundaries are defined in J2000.0 coordinates
+    double ra_j2000 = ra, dec_j2000 = dec;
+    if (s->ra_dec_epoch != 2451545.0) ra_dec_to_j2000(ra, dec, s->ra_dec_epoch, &ra_j2000, &dec_j2000);
+    return constellations_fetch(ra_j2000, dec_j2000, output_long_name);
+}
 
 //! compute_ephemeris_time_point - Compute the positions of all requested objects, at a single time point.
 //! @param [in] s - The ephemeris settings.
@@ -87,7 +103,7 @@ int compute_ephemeris_time_point(const settings *s, const DeltaTCalculator *dt_c
                                  s->enable_topocentric_correction,
                                  s->latitude, s->longitude);
         } else if (s->use_orbital_elements == 2) {
-            // If the <use_orbital_elements> is 2, we use Jean Meeus's algorithms (NOT IMPLEMENTED!!!)
+            // If the <use_orbital_elements> is 2, we use Jean Meeus's algorithms
             meeus_computeEphemeris(s->body_id[i], jd_tt, &x, &y, &z, &ra, &dec, &mag, &phase, &ang_size, &phy_size,
                                    &albedo,
                                    &sun_dist, &earth_dist, &sun_ang_dist, &theta_eso, &ecliptic_longitude,
@@ -213,7 +229,7 @@ int compute_ephemeris_time_point(const settings *s, const DeltaTCalculator *dt_c
 
             // Write the name of the constellation the object is in, in the final column
             if (s->output_constellations) {
-                bytes_written += fprintf(output, "%s ", constellations_fetch(buffer[o + 3], buffer[o + 4], 1));
+                bytes_written += fprintf(output, "%s ", compute_constellation(s, buffer[o + 3], buffer[o + 4], 1));
             }
         } else {
             // Produce binary output
@@ -235,7 +251,7 @@ int compute_ephemeris_time_point(const settings *s, const DeltaTCalculator *dt_c
             }
             if (s->output_constellations) {
                 // Copy constellation ID into an 8-byte null-terminated buffer, to ensure it is padded with zeros
-                const char *constellation_id = constellations_fetch(buffer[o + 3], buffer[o + 4], 0);
+                const char *constellation_id = compute_constellation(s, buffer[o + 3], buffer[o + 4], 0);
                 char constellation_id_buffer[8];
                 memset(constellation_id_buffer, 0, 8);
                 snprintf(constellation_id_buffer, 7, "%s", constellation_id);
@@ -299,9 +315,14 @@ int compute_ephemeris(settings *s, const DeltaTCalculator *dt_calc,
     settings_process(s, status, error_text);
 
     if (s->jd_list == NULL) {
-        // Loop over all the time points in the ephemeris
-        const long steps_total = (long) ceil((s->jd_max - s->jd_min) / s->jd_step);
+        // Loop over all the time points in the ephemeris, from <jd_min> up to but not including <jd_max>. If the
+        // number of steps is within a tiny tolerance of a whole number, round it to that whole number, so that
+        // floating-point rounding errors cannot add or remove a row at the end of the ephemeris.
+        const long steps_total = (long) ceil((s->jd_max - s->jd_min) / s->jd_step - 1e-6);
         for (long step_count = 0; step_count < steps_total; step_count++) {
+            // Stop if the output cannot be written, e.g. because a client has disconnected or the disk is full
+            if (ferror(output)) break;
+
             double jd_tt, jd_utc;
             const double jd_in = s->jd_min + step_count * s->jd_step;
             apply_time_standard(s, dt_calc, jd_in, &jd_tt, &jd_utc);
@@ -315,7 +336,10 @@ int compute_ephemeris(settings *s, const DeltaTCalculator *dt_calc,
             char jd_string[FNAME_LENGTH];
             str_comma_separated_list_scan(&scan, jd_string, FNAME_LENGTH);
             double jd_tt, jd_utc;
-            const double jd_in = get_float(jd_string, NULL);
+            if (ferror(output)) break;
+
+            // Use strtod rather than <get_float>, which accumulates rounding errors
+            const double jd_in = strtod(jd_string, NULL);
             apply_time_standard(s, dt_calc, jd_in, &jd_tt, &jd_utc);
             bytes_written += compute_ephemeris_time_point(s, dt_calc, output, jd_tt);
             (*rows_computed)++;

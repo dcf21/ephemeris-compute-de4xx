@@ -49,7 +49,7 @@ Unix-like operating systems.
 ### License
 
 This code is distributed under the Gnu General Public License Version 3. It is
-© Dominic Ford 2010 - 2026.
+© Dominic Ford 2010 - 2027.
 
 ### Set up
 
@@ -139,6 +139,8 @@ The following command-line arguments can be used to customise the ephemeris:
 
 * `--jd_list` [string] - Specify an explicit list of Julian day numbers to calculate (optional). If this is specified, this list overrides <jd_min>, <jd_max> and <jd_step>.
 
+* `--time_standard` [string] - The time standard in which the Julian day numbers are specified: either `TT` (Terrestrial Time; default) or `UTC`.
+
 * `--latitude` [float] - The latitude of the observation site (deg); only used if topocentric correction enabled.
 
 * `--longitude` [float] - The longitude of the observation site (deg); only used if topocentric correction enabled.
@@ -155,20 +157,20 @@ The following command-line arguments can be used to customise the ephemeris:
 
 * `--use_de` [int] - Specify which DE4xx ephemeris should be used (default 440). The ephemeris data files must have been specified for downloaded when `setup.sh` was initially used to set up `ephemerisCompute`.
 
-* `--use_orbital_elements` [int] - If zero, then the NASA JPL DE4xx ephemeris is used to produce the ephemeris. This will give best accuracy (by far). If set to 1, then orbital elements for all objects are used to compute their approximate positions. If set to 2, then algorithms from Jean Meeus's book "Astronomical Algorithms" are used [not currently supported; do not use!]. The positions of comets and asteroids are always computed using orbital elements, since they are not included in DE4xx.
+* `--use_orbital_elements` [int] - If zero, then the NASA JPL DE4xx ephemeris is used to produce the ephemeris. This will give best accuracy (by far). If set to 1, then orbital elements for all objects are used to compute their approximate positions. If set to 2, then algorithms from Jean Meeus's book "Astronomical Algorithms" are used (see below). The positions of comets and asteroids are always computed using orbital elements, since they are not included in DE4xx.
 
 * `--output_format` [int] - Selects what data should be returned. The following formats are currently supported:
 
   * Binary mode:
-    * -1: X, Y, Z position (ecliptic coordinates at epoch of observation) [3 columns]
+    * -1: X, Y, Z position (J2000.0 ecliptic coordinates) [3 columns]
     * 0: X, Y, Z position (in ICRS coordinates) [3 columns]
-    * 1: RA, Dec (in radians, J2000.0 coordinates; **recommended**) [2 columns]
+    * 1: RA, Dec (in radians, J2000.0 coordinates unless `--epoch` is set; **recommended**) [2 columns]
     * 2: X, Y, Z, RA, Dec, V-band magnitude, phase, angular size [8 columns]
     * 3: As for 2, but also: physical size, albedo, sun_dist, earth_dist, sun_ang_dist, theta_edo, eclLng, eclDist, eclLat, sidereal_time, delta_t [19 columns]
   * Text mode:
-    * -1: JD, X, Y, Z position (ecliptic coordinates at epoch of observation) [4 columns]
+    * -1: JD, X, Y, Z position (J2000.0 ecliptic coordinates) [4 columns]
     * 0: JD, X, Y, Z position (in ICRS coordinates) [4 columns]
-    * 1: JD, RA, Dec (in radians, J2000.0 coordinates; **recommended**) [3 columns]
+    * 1: JD, RA, Dec (in radians, J2000.0 coordinates unless `--epoch` is set; **recommended**) [3 columns]
     * 2: JD, X, Y, Z, RA, Dec, V-band magnitude, phase, angular size [9 columns]
     * 3: As for 2, but also: physical size, albedo, sun_dist, earth_dist, sun_ang_dist, theta_edo, eclLng, eclDist, eclLat, sidereal_time, delta_t [20 columns]
 
@@ -191,7 +193,7 @@ This section lists the names which are recognised by the `--objects` command-lin
 * `1P/Halley`. Comets may be referred to by their names in this format
 * `0001P`. Periodic comets may be referred to by their names in the format %4dP
 * `CJ95O010`. Comets may be referred to by their Minor Planet Center designations
-* `C<n>`: Comer number `n`. `n` is the line number within the file [Soft00Cmt.txt](http://www.minorplanetcenter.net/iau/Ephemerides/Comets/Soft00Cmt.txt), downloaded from the Minor Planet Center (MPC).
+* `C<n>`: Comet number `n`. `C0` is the comet on the first line of the file [Soft00Cmt.txt](http://www.minorplanetcenter.net/iau/Ephemerides/Comets/Soft00Cmt.txt), downloaded from the Minor Planet Center (MPC).
 
 ## Ephemeris files
 
@@ -216,6 +218,10 @@ home directory; they should match the following wildcards:
 The software automatically reads the epoch specified within each data file and for each query will choose the two data
 files that are closest before and after the requested epoch. The predicted positions from the two data files are
 linearly interpolated to ensure that the output ephemerides are always continuous and differentiable.
+
+### Jean Meeus's algorithms
+
+If `--use_orbital_elements 2` is specified, positions are calculated using the approximate algorithms in Jean Meeus's book "Astronomical Algorithms" (2nd edition, 1998). Between 1900 and 2100, these are accurate to around 3 arcseconds for the Sun and planets, and 13 arcseconds for the Moon. Pluto is only available between 1885 and 2099. See the comments in `src/ephemCalc/meeus.c` for more details.
 
 ### Change history
 

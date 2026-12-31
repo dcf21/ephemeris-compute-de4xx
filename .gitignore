@@ -24,3 +24,7 @@ eggs/
 /data/binary_*.bin
 /data/list_*.txt
 
+
+# Lock and temporary files used while regenerating binary data files
+*.bin.lock
+*.bin.tmp

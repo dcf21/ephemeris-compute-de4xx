@@ -1,7 +1,7 @@
 // socket_client.c
 // 
 // -------------------------------------------------
-// Copyright 2015-2026 Dominic Ford
+// Copyright 2015-2027 Dominic Ford
 //
 // This file is part of EphemerisCompute.
 //
@@ -16,7 +16,7 @@
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with EphemerisCompute.  If not, see <http://www.gnu.org/licenses/>.
+// along with EphemerisCompute.  If not, see <https://www.gnu.org/licenses/>.
 // -------------------------------------------------
 
 #include <arpa/inet.h>
@@ -106,7 +106,7 @@ int main(int argc, const char **argv) {
         OPT_INTEGER('f', "output_format", &ephemeris_settings.output_format,
                     "The output format for the ephemeris. See README.md."),
         OPT_INTEGER('r', "use_orbital_elements", &ephemeris_settings.use_orbital_elements,
-                    "Set the either 0 (use DE4xx) or 1 (use orbital elements)"),
+                    "Set to either 0 (use DE4xx), 1 (use orbital elements) or 2 (use Jean Meeus's algorithms)"),
         OPT_INTEGER('z', "output_binary", &ephemeris_settings.output_binary,
                     "Set to either 0 (text output) or 1 (binary output)"),
         OPT_INTEGER('c', "output_constellations", &ephemeris_settings.output_constellations,
@@ -116,7 +116,7 @@ int main(int argc, const char **argv) {
 
         OPT_INTEGER('p', "port", &service_port,
                     "Port number for remote computation service"),
-        OPT_STRING('h', "host", &service_host,
+        OPT_STRING('H', "host", &service_host,
                    "Hostname for remote computation service"),
         OPT_END(),
     };
@@ -172,20 +172,47 @@ int main(int argc, const char **argv) {
         return -1;
     }
 
-    // Write query to buffer
-    char query_buffer[LSTR_LENGTH];
-    snprintf(query_buffer, LSTR_LENGTH,
-             "%.18e|%.18e|%.18e|%s|%s|%.18e|%.18e|%d|%.18e|%d|%d|%d|%d|%s",
-             ephemeris_settings.jd_min, ephemeris_settings.jd_max, ephemeris_settings.jd_step,
-             ephemeris_settings.jd_list == NULL ? "" : ephemeris_settings.jd_list,
-             ephemeris_settings.time_standard == NULL ? "" : ephemeris_settings.time_standard,
-             ephemeris_settings.latitude, ephemeris_settings.longitude,
-             ephemeris_settings.enable_topocentric_correction,
-             ephemeris_settings.ra_dec_epoch, ephemeris_settings.output_format, ephemeris_settings.use_orbital_elements,
-             ephemeris_settings.output_binary, ephemeris_settings.output_constellations,
-             ephemeris_settings.objects_input_list == NULL ? "" : ephemeris_settings.objects_input_list
-    );
-    send(client_fd, query_buffer, strlen(query_buffer), 0);
+    // Write query to a buffer. An explicit list of Julian day numbers may be long, so first measure its length.
+    char *query_buffer = NULL;
+    size_t query_length = 0;
+    for (int pass = 0; pass < 2; pass++) {
+        const int length = snprintf(
+                query_buffer, query_length,
+                "%.18e|%.18e|%.18e|%s|%s|%.18e|%.18e|%d|%.18e|%d|%d|%d|%d|%s",
+                ephemeris_settings.jd_min, ephemeris_settings.jd_max, ephemeris_settings.jd_step,
+                ephemeris_settings.jd_list == NULL ? "" : ephemeris_settings.jd_list,
+                ephemeris_settings.time_standard == NULL ? "" : ephemeris_settings.time_standard,
+                ephemeris_settings.latitude, ephemeris_settings.longitude,
+                ephemeris_settings.enable_topocentric_correction,
+                ephemeris_settings.ra_dec_epoch, ephemeris_settings.output_format,
+                ephemeris_settings.use_orbital_elements,
+                ephemeris_settings.output_binary, ephemeris_settings.output_constellations,
+                ephemeris_settings.objects_input_list == NULL ? "" : ephemeris_settings.objects_input_list
+        );
+        if (length < 0) {
+            ephem_fatal(__FILE__, __LINE__, "Could not write query.");
+        }
+        if (pass == 0) {
+            query_length = (size_t) length + 1;
+            query_buffer = malloc(query_length);
+            if (query_buffer == NULL) {
+                ephem_fatal(__FILE__, __LINE__, "Malloc fail.");
+                exit(EXIT_FAILURE);
+            }
+        }
+    }
+
+    // Send query to the server. A long query may need to be sent in several pieces.
+    for (size_t position = 0; position < query_length - 1;) {
+        const ssize_t sent = send(client_fd, query_buffer + position, query_length - 1 - position, 0);
+        if (sent >= 0) {
+            position += sent;
+        } else if (errno != EINTR) {
+            perror("Could not send query to server");
+            exit(EXIT_FAILURE);
+        }
+    }
+    free(query_buffer);
 
     // Close socket for writing
     shutdown(client_fd, SHUT_WR);
@@ -196,6 +223,11 @@ int main(int argc, const char **argv) {
         char buf[LSTR_LENGTH];
         ssize_t nread = read(client_fd, buf, sizeof buf);
         if (nread == 0) break;
+        if (nread < 0) {
+            if (errno == EINTR) continue;
+            perror("Could not read ephemeris from server");
+            exit(EXIT_FAILURE);
+        }
 
         const char *out_ptr = buf;
         ssize_t nwritten;

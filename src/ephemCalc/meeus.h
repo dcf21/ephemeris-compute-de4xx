@@ -1,7 +1,7 @@
 // meeus.h
 // 
 // -------------------------------------------------
-// Copyright 2015-2026 Dominic Ford
+// Copyright 2015-2027 Dominic Ford
 //
 // This file is part of EphemerisCompute.
 //
@@ -16,11 +16,19 @@
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with EphemerisCompute.  If not, see <http://www.gnu.org/licenses/>.
+// along with EphemerisCompute.  If not, see <https://www.gnu.org/licenses/>.
 // -------------------------------------------------
 
 #ifndef MEEUS_H
 #define MEEUS_H 1
+
+void meeus_planet_heliocentric(int body_id, double jd, double *lng, double *lat, double *radius);
+
+void meeus_vsop87_to_fk5(double jd, double *lng, double *lat);
+
+void meeus_pluto_heliocentric(double jd, double *lng, double *lat, double *radius);
+
+void meeus_moon_geocentric(double jd, double *lng, double *lat, double *distance);
 
 void meeus_computeEphemeris(int bodyId, double jd, double *x, double *y, double *z, double *ra,
                             double *dec, double *mag, double *phase, double *angSize, double *phySize, double *albedo,

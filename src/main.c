@@ -1,7 +1,7 @@
 // main.c
 // 
 // -------------------------------------------------
-// Copyright 2015-2026 Dominic Ford
+// Copyright 2015-2027 Dominic Ford
 //
 // This file is part of EphemerisCompute.
 //
@@ -16,7 +16,7 @@
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with EphemerisCompute.  If not, see <http://www.gnu.org/licenses/>.
+// along with EphemerisCompute.  If not, see <https://www.gnu.org/licenses/>.
 // -------------------------------------------------
 
 #include <stdio.h>
@@ -31,7 +31,6 @@
 #include "coreUtils/errorReport.h"
 #include "ephemCalc/constellations.h"
 #include "ephemCalc/jpl.h"
-#include "listTools/ltMemory.h"
 #include "settings/settings.h"
 
 static const char *const usage[] = {
@@ -53,7 +52,6 @@ int main(int argc, const char **argv) {
 
     // Initialise sub-modules
     if (DEBUG) ephem_log("Initialising ephemeris computer.");
-    lt_memoryInit(&ephem_error, &ephem_log);
     constellations_init();
 
     // Turn off GSL's automatic error handler
@@ -90,7 +88,7 @@ int main(int argc, const char **argv) {
         OPT_INTEGER('d', "use_de", &use_de_number,
                     "Select which NASA JPL DE4xx ephemeris to use (e.g. 440 for DE440; default)"),
         OPT_INTEGER('r', "use_orbital_elements", &ephemeris_settings.use_orbital_elements,
-                    "Set the either 0 (use DE4xx ephemeris) or 1 (use orbital elements)"),
+                    "Set to either 0 (use DE4xx ephemeris), 1 (use orbital elements) or 2 (use Jean Meeus's algorithms)"),
         OPT_INTEGER('z', "output_binary", &ephemeris_settings.output_binary,
                     "Set to either 0 (text output) or 1 (binary output)"),
         OPT_INTEGER('c', "output_constellations", &ephemeris_settings.output_constellations,
@@ -140,8 +138,6 @@ int main(int argc, const char **argv) {
     delta_t_free(&dt_calc);
 
     compute_ephemeris_shutdown();
-    lt_freeAll(0);
-    lt_memoryStop();
     if (DEBUG) ephem_log("Terminating normally.");
     return 0;
 }

@@ -2,7 +2,7 @@
 // Dominic Ford
 // 
 // -------------------------------------------------
-// Copyright 2015-2026 Dominic Ford
+// Copyright 2015-2027 Dominic Ford
 //
 // This file is part of EphemerisCompute.
 //
@@ -17,7 +17,7 @@
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with EphemerisCompute.  If not, see <http://www.gnu.org/licenses/>.
+// along with EphemerisCompute.  If not, see <https://www.gnu.org/licenses/>.
 // -------------------------------------------------
 
 // This is a simple tool for automatically scanning for moments when asteroids are at opposition
@@ -39,7 +39,6 @@
 #include "ephemCalc/jpl.h"
 #include "ephemCalc/orbitalElements.h"
 
-#include "listTools/ltMemory.h"
 
 #include "mathsTools/julianDate.h"
 
@@ -233,7 +232,7 @@ void scan_for_oppositions(const settings *s, const double jd_min, const double j
                     0, 0, 0);
 
                 // Check if asteroid is bright enough to be of interest
-                if ((mag < mag_limit) && (loop_iter > 2)) {
+                if (mag < mag_limit) {
                     // Add this asteroid to the output catalogue of potentially interesting asteroids
                     if (selected_out != NULL) {
                         int got = 0;
@@ -247,7 +246,10 @@ void scan_for_oppositions(const settings *s, const double jd_min, const double j
                             if (!got) selected_out[so_count++] = object_index;
                         }
                     }
+                }
 
+                // Search for events by comparing the asteroid's circumstances at three consecutive time points
+                if ((mag < mag_limit) && (loop_iter >= 2)) {
                     // Check whether this asteroid is at opposition
                     if ((sun_ang_dist_1[object_index] > sun_ang_dist) &&
                         (sun_ang_dist_1[object_index] > sun_ang_dist_2[object_index])) {
@@ -316,7 +318,6 @@ int main(const int argc, const char **argv) {
 
     // Initialise sub-modules
     if (DEBUG) ephem_log("Initialising asteroid opposition search.");
-    lt_memoryInit(&ephem_error, &ephem_log);
     jpl_setEphemerisNumber(use_de_number);
     constellations_init();
 
@@ -367,7 +368,7 @@ int main(const int argc, const char **argv) {
         } else {
             snprintf(temp_err_string, FNAME_LENGTH,
                      "Received switch '%s' which was not recognised.\n"
-                     "Type 'ephem.bin -help' for a list of available command-line options.",
+                     "Type 'asteroids.bin -help' for a list of available command-line options.",
                      argv[i]);
             ephem_error(temp_err_string);
             return 1;
@@ -378,7 +379,7 @@ int main(const int argc, const char **argv) {
     if (inputs_read != N_INPUTS) {
         snprintf(temp_err_string, FNAME_LENGTH,
                  "asteroids.bin should be provided %d numeric values on the command line. Only %d were received. "
-                 "Type 'ephem.bin -help' for a list of available command-line options.",
+                 "Type 'asteroids.bin -help' for a list of available command-line options.",
                  N_INPUTS, inputs_read);
         ephem_error(temp_err_string);
         return 1;
@@ -404,6 +405,10 @@ int main(const int argc, const char **argv) {
                                      temp_err_string);
     const double jd_max = julian_day((int) input[3], (int) input[4], (int) input[5], 12, 0, 0, &status,
                                      temp_err_string);
+    if (status) {
+        ephem_error(temp_err_string);
+        return 1;
+    }
     const double mag_limit = input[6];
 
     // Open asteroid database
@@ -454,8 +459,6 @@ int main(const int argc, const char **argv) {
                          earth_dist_2, mag1, mag2, selected, NULL);
 
     // Finish off
-    lt_freeAll(0);
-    lt_memoryStop();
 
     // Free the memory buffers we assigned
     if (sun_ang_dist_1 != NULL) free(sun_ang_dist_1);

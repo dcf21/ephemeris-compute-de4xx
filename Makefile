@@ -1,7 +1,7 @@
 # Makefile for EphemerisCompute
 #
 # -------------------------------------------------
-# Copyright 2015-2026 Dominic Ford
+# Copyright 2015-2027 Dominic Ford
 #
 # This file is part of EphemerisCompute.
 #
@@ -16,7 +16,7 @@
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU General Public License
-# along with EphemerisCompute.  If not, see <http://www.gnu.org/licenses/>.
+# along with EphemerisCompute.  If not, see <https://www.gnu.org/licenses/>.
 # -------------------------------------------------
 
 CWD=$(shell pwd)
@@ -41,16 +41,15 @@ LOCAL_SRCDIR = src
 LOCAL_OBJDIR = obj
 LOCAL_BINDIR = bin
 
-CORE_FILES = argparse/argparse.c compute.c coreUtils/asciiDouble.c coreUtils/errorReport.c coreUtils/makeRasters.c \
-             ephemCalc/constellations.c ephemCalc/magnitudeEstimate.c ephemCalc/meeus.c ephemCalc/jpl.c \
-             ephemCalc/orbitalElements.c listTools/ltDict.c listTools/ltList.c listTools/ltMemory.c \
-             listTools/ltStringProc.c mathsTools/deltaT.c mathsTools/julianDate.c mathsTools/precession.c \
-             mathsTools/sphericalAst.c settings/settings.c
+CORE_FILES = argparse/argparse.c compute.c coreUtils/asciiDouble.c coreUtils/binaryCache.c coreUtils/errorReport.c \
+             coreUtils/makeRasters.c ephemCalc/constellations.c ephemCalc/magnitudeEstimate.c ephemCalc/meeus.c \
+             ephemCalc/jpl.c ephemCalc/orbitalElements.c mathsTools/deltaT.c mathsTools/julianDate.c \
+             mathsTools/precession.c mathsTools/sphericalAst.c settings/settings.c
 
-CORE_HEADERS = argparse/argparse.h coreUtils/asciiDouble.h compute.h coreUtils/errorReport.h coreUtils/makeRasters.h \
-               coreUtils/strConstants.h ephemCalc/constellations.h ephemCalc/magnitudeEstimate.h ephemCalc/meeus.h \
-               ephemCalc/jpl.h ephemCalc/orbitalElements.h listTools/ltDict.h listTools/ltList.h listTools/ltMemory.h \
-               listTools/ltStringProc.h mathsTools/deltaT.h mathsTools/julianDate.h mathsTools/precession.h \
+CORE_HEADERS = argparse/argparse.h coreUtils/asciiDouble.h coreUtils/binaryCache.h compute.h coreUtils/errorReport.h \
+               coreUtils/makeRasters.h coreUtils/strConstants.h ephemCalc/constellations.h \
+               ephemCalc/magnitudeEstimate.h ephemCalc/meeus.h ephemCalc/meeus_vsop87.h ephemCalc/jpl.h \
+               ephemCalc/orbitalElements.h mathsTools/deltaT.h mathsTools/julianDate.h mathsTools/precession.h \
                mathsTools/sphericalAst.h settings/settings.h
 
 EPHEM_FILES = main.c
@@ -109,15 +108,15 @@ all: $(LOCAL_BINDIR)/ephem.bin $(LOCAL_BINDIR)/debug/ephem.bin $(LOCAL_BINDIR)/s
 #
 
 $(LOCAL_OBJDIR)/%.o:                $(LOCAL_SRCDIR)/%.c $(ALL_HFILES)
-	mkdir -p $(LOCAL_OBJDIR) $(LOCAL_OBJDIR)/argparse $(LOCAL_OBJDIR)/coreUtils $(LOCAL_OBJDIR)/ephemCalc $(LOCAL_OBJDIR)/listTools $(LOCAL_OBJDIR)/mathsTools $(LOCAL_OBJDIR)/settings
+	mkdir -p $(LOCAL_OBJDIR) $(LOCAL_OBJDIR)/argparse $(LOCAL_OBJDIR)/coreUtils $(LOCAL_OBJDIR)/ephemCalc $(LOCAL_OBJDIR)/mathsTools $(LOCAL_OBJDIR)/settings
 	$(COMPILE) $(OPTIMISATION) $(NODEBUG) $(SWITCHES) $< -o $@
 
 $(LOCAL_OBJDIR)/%.debug.o:          $(LOCAL_SRCDIR)/%.c $(ALL_HFILES)
-	mkdir -p $(LOCAL_OBJDIR) $(LOCAL_OBJDIR)/argparse $(LOCAL_OBJDIR)/coreUtils $(LOCAL_OBJDIR)/ephemCalc $(LOCAL_OBJDIR)/listTools $(LOCAL_OBJDIR)/mathsTools $(LOCAL_OBJDIR)/settings
+	mkdir -p $(LOCAL_OBJDIR) $(LOCAL_OBJDIR)/argparse $(LOCAL_OBJDIR)/coreUtils $(LOCAL_OBJDIR)/ephemCalc $(LOCAL_OBJDIR)/mathsTools $(LOCAL_OBJDIR)/settings
 	$(COMPILE) $(OPTIMISATION) $(DEBUG)   $(SWITCHES) $< -o $@
 
 $(LOCAL_OBJDIR)/%.single_thread.o:  $(LOCAL_SRCDIR)/%.c $(ALL_HFILES)
-	mkdir -p $(LOCAL_OBJDIR) $(LOCAL_OBJDIR)/argparse $(LOCAL_OBJDIR)/coreUtils $(LOCAL_OBJDIR)/ephemCalc $(LOCAL_OBJDIR)/listTools $(LOCAL_OBJDIR)/mathsTools $(LOCAL_OBJDIR)/settings
+	mkdir -p $(LOCAL_OBJDIR) $(LOCAL_OBJDIR)/argparse $(LOCAL_OBJDIR)/coreUtils $(LOCAL_OBJDIR)/ephemCalc $(LOCAL_OBJDIR)/mathsTools $(LOCAL_OBJDIR)/settings
 	$(COMPILE) $(OPTIMISATION) $(SINGLE_THREAD)   $(SWITCHES) $< -o $@
 
 #

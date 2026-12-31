@@ -1,7 +1,7 @@
 // settings.c
 // 
 // -------------------------------------------------
-// Copyright 2015-2026 Dominic Ford
+// Copyright 2015-2027 Dominic Ford
 //
 // This file is part of EphemerisCompute.
 //
@@ -16,7 +16,7 @@
 // GNU General Public License for more details.
 //
 // You should have received a copy of the GNU General Public License
-// along with EphemerisCompute.  If not, see <http://www.gnu.org/licenses/>.
+// along with EphemerisCompute.  If not, see <https://www.gnu.org/licenses/>.
 // -------------------------------------------------
 
 #include <stdlib.h>
@@ -146,9 +146,9 @@ void settings_validate(const settings *i, int *status, char *error_text) {
                 snprintf(error_text, FNAME_LENGTH, "Over-long entry in <jd_list>.");
                 return;
             }
-            int char_count = 0;
-            const double jd = get_float(jd_string, &char_count);
-            if ((char_count < 1) || (jd_string[char_count] != '\0') || (!jd_is_valid(jd))) {
+            char *end = jd_string;
+            const double jd = strtod(jd_string, &end);
+            if ((end == jd_string) || (*end != '\0') || (!jd_is_valid(jd))) {
                 *status = 1;
                 snprintf(error_text, FNAME_LENGTH, "Invalid value in <jd_list>: <%.64s>.", jd_string);
                 return;
