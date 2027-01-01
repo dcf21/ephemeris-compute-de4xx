@@ -24,6 +24,15 @@
 cd "$(dirname "$0")" || exit 1
 cwd=`pwd`
 
+# The options for refreshing data files only apply to <dataFetch.py>. Pass all other options to <runDemos.py> too.
+demo_options=()
+for option in "$@"; do
+    case "${option}" in
+        --refresh | --no-refresh | --never-refresh) ;;
+        *) demo_options+=("${option}") ;;
+    esac
+done
+
 # Download all of the data we need from the internet
 echo "[`date`] Downloading required data files"
 cd ${cwd} || exit 1
@@ -43,7 +52,7 @@ cd ${cwd} || exit 1
 # Make some sample ephemerides, to ensure text input files are converted to binary
 echo "[`date`] Generating sample ephemerides"
 cd ${cwd} || exit 1
-./runDemos.py "$@" || exit 1
+./runDemos.py "${demo_options[@]}" || exit 1
 
 # Finished
 cd ${cwd} || exit 1
